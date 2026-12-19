@@ -31,7 +31,7 @@ class QuizPage extends StatefulWidget {
 }
 
 class _QuizPageState extends State<QuizPage> {
-  List> _questions = [];
+  var _questions = [];
   int _currentIndex = 0;
   int _score = 0;
   int? _selectedOption;
