@@ -13,28 +13,13 @@ jobs:
       - name: Kodlari cek
         uses: actions/checkout@v4
 
-      - name: Zip dosyasini ac ve proje turunu bul
+      - name: Zip dosyasini ac
         id: detect
         run: |
           mkdir -p project
           unzip -q *.zip -d project
-          
           PUBSPEC=$(find project -name "pubspec.yaml" | head -n 1)
-          if [ -n "$PUBSPEC" ]; then
-            echo "type=flutter" >> $GITHUB_OUTPUT
-            echo "dir=$(dirname "$PUBSPEC")" >> $GITHUB_OUTPUT
-            exit 0
-          fi
-          
-          GRADLE=$(find project -name "gradlew" | head -n 1)
-          if [ -n "$GRADLE" ]; then
-            echo "type=android" >> $GITHUB_OUTPUT
-            echo "dir=$(dirname "$GRADLE")" >> $GITHUB_OUTPUT
-            exit 0
-          fi
-
-          echo "type=unknown" >> $GITHUB_OUTPUT
-          ls -la project
+          echo "dir=$(dirname "$PUBSPEC")" >> $GITHUB_OUTPUT
 
       - name: Java 17 Kur
         uses: actions/setup-java@v4
@@ -43,24 +28,33 @@ jobs:
           java-version: '17'
 
       - name: Flutter Kur
-        if: steps.detect.outputs.type == 'flutter'
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
 
-      - name: Flutter APK Derle
-        if: steps.detect.outputs.type == 'flutter'
+      - name: Dosyalari Kontrol Et ve APK Derle
         working-directory: ${{ steps.detect.outputs.dir }}
         run: |
+          echo "--- KLASOR ICERIGI ---"
+          find . -maxdepth 3 -not -path '*/.*'
+
+          if [ ! -f "lib/main.dart" ]; then
+            mkdir -p lib
+            FOUND_MAIN=$(find . -name "main.dart" | head -n 1)
+            if [ -n "$FOUND_MAIN" ]; then
+              cp "$FOUND_MAIN" lib/main.dart
+            else
+              echo "HATA: main.dart zip icinde bulunamadi!"
+              exit 1
+            fi
+          fi
+
+          if [ ! -d "android" ]; then
+            flutter create --platforms=android .
+          fi
+
           flutter pub get
           flutter build apk --release
-
-      - name: Android Gradle APK Derle
-        if: steps.detect.outputs.type == 'android'
-        working-directory: ${{ steps.detect.outputs.dir }}
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
 
       - name: APK Dosyasini Kaydet
         uses: actions/upload-artifact@v4
