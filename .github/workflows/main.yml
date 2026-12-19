@@ -13,13 +13,16 @@ jobs:
       - name: Kodlari cek
         uses: actions/checkout@v4
 
-      - name: Zip dosyasini ac
+      - name: Zip dosyasini ac ve main.dart ekle
         id: detect
         run: |
           mkdir -p project
           unzip -q *.zip -d project
           PUBSPEC=$(find project -name "pubspec.yaml" | head -n 1)
-          echo "dir=$(dirname "$PUBSPEC")" >> $GITHUB_OUTPUT
+          DIR=$(dirname "$PUBSPEC")
+          mkdir -p "$DIR/lib"
+          cp lib/main.dart "$DIR/lib/main.dart"
+          echo "dir=$DIR" >> $GITHUB_OUTPUT
 
       - name: Java 17 Kur
         uses: actions/setup-java@v4
@@ -32,27 +35,12 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Dosyalari Kontrol Et ve APK Derle
+      - name: Android Olustur ve APK Derle
         working-directory: ${{ steps.detect.outputs.dir }}
         run: |
-          echo "--- KLASOR ICERIGI ---"
-          find . -maxdepth 3 -not -path '*/.*'
-
-          if [ ! -f "lib/main.dart" ]; then
-            mkdir -p lib
-            FOUND_MAIN=$(find . -name "main.dart" | head -n 1)
-            if [ -n "$FOUND_MAIN" ]; then
-              cp "$FOUND_MAIN" lib/main.dart
-            else
-              echo "HATA: main.dart zip icinde bulunamadi!"
-              exit 1
-            fi
-          fi
-
           if [ ! -d "android" ]; then
             flutter create --platforms=android .
           fi
-
           flutter pub get
           flutter build apk --release
 
