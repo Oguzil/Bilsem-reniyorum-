@@ -1,0 +1,70 @@
+name: APK Derle
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Kodlari cek
+        uses: actions/checkout@v4
+
+      - name: Zip dosyasini ac ve proje turunu bul
+        id: detect
+        run: |
+          mkdir -p project
+          unzip -q *.zip -d project
+          
+          PUBSPEC=$(find project -name "pubspec.yaml" | head -n 1)
+          if [ -n "$PUBSPEC" ]; then
+            echo "type=flutter" >> $GITHUB_OUTPUT
+            echo "dir=$(dirname "$PUBSPEC")" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          GRADLE=$(find project -name "gradlew" | head -n 1)
+          if [ -n "$GRADLE" ]; then
+            echo "type=android" >> $GITHUB_OUTPUT
+            echo "dir=$(dirname "$GRADLE")" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          echo "type=unknown" >> $GITHUB_OUTPUT
+          ls -la project
+
+      - name: Java 17 Kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Flutter Kur
+        if: steps.detect.outputs.type == 'flutter'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Flutter APK Derle
+        if: steps.detect.outputs.type == 'flutter'
+        working-directory: ${{ steps.detect.outputs.dir }}
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Android Gradle APK Derle
+        if: steps.detect.outputs.type == 'android'
+        working-directory: ${{ steps.detect.outputs.dir }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: APK Dosyasini Kaydet
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bilsem-APK
+          path: |
+            project/**/*.apk
